@@ -15,9 +15,12 @@ class Settings(BaseSettings):
     anon_rate_limit_per_hour: int = 60   # гостевых аккаунтов с одного IP в час; 0 = без лимита (за NAT/оператором IP общий)
     trusted_proxy_count: int = 1         # сколько доверенных прокси перед приложением (для X-Forwarded-For); 0 = не доверять заголовку
     token_ttl_days: int = 180            # срок жизни токена; продлевается автоматически при активности
-    vk_client_id: str = ""
-    vk_redirect_uri: str = ""
-    vk_service_token: str = ""  # требуется только для некоторых типов приложений VK ID
+
+    # Ежедневная синхронизация каталога
+    sync_enabled: bool = True
+    sync_time: str = "16:30"             # время запуска HH:MM
+    sync_timezone: str = "Europe/Moscow" # часовой пояс для sync_time
+    sync_budget: int = 450               # запросов к Кинопоиску за один запуск
 
     # Логика колоды
     skip_cooldown_days: int = 30      # скипнутый фильм не показываем N дней

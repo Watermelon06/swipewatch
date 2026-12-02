@@ -1,8 +1,7 @@
-"""Подтянуть фильмы из Кинопоиска и iTunes/Apple TV в БД.
+"""Ручной запуск синхронизации каталога с Кинопоиска (по расписанию она и так идёт сама в 16:30).
 
-  python -m scripts.sync_catalog                  # KP + iTunes, лимит 450 запросов к KP
+  python -m scripts.sync_catalog                  # лимит 450 запросов к KP
   python -m scripts.sync_catalog --budget 300     # меньше запросов
-  python -m scripts.sync_catalog --no-itunes      # только Кинопоиск
 
 Бесплатный тариф kinopoiskapiunofficial.tech — ~500 запросов в сутки (проверь свой тариф),
 поэтому запускай раз в сутки: каталог накапливается (на каждом запуске дозагружаются описания)."""
@@ -18,16 +17,13 @@ from app.services.sync import run_sync
 async def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("--budget", type=int, default=450, help="максимум запросов к Кинопоиску за запуск")
-    p.add_argument("--no-itunes", action="store_true")
     args = p.parse_args()
 
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
-    report = await run_sync(SessionLocal, get_settings().kp_api_key, args.budget, not args.no_itunes)
-    print(f"KP запросов: {report.kp_requests} | новых: {report.added} | обновлено: {report.updated} | "
-          f"описаний подгружено: {report.enriched} | iTunes новых: {report.itunes_added}")
-    for e in report.errors[:10]:
-        print("  !", e)
+    report = await run_sync(SessionLocal, get_settings().kp_api_key, args.budget)
+    for line in report.lines():
+        print(line)
     await engine.dispose()
 
 

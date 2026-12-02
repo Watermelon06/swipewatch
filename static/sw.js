@@ -1,6 +1,6 @@
 // v5: network-first для html/js/css — после деплоя пользователи сразу получают свежий фронтенд,
 // кэш нужен только как запасной вариант без сети.
-const CACHE = 'swipewatch-static-v5';
+const CACHE = 'swipewatch-static-v6';
 const ASSETS = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)));

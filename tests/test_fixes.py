@@ -101,9 +101,9 @@ async def test_upsert_drafts_dedupes_by_original_title(seeded):
                      title="Начало", original_title="Inception", year=2010, genres=[]))
         await db.commit()
     report = SyncReport()
-    drafts = [Draft(source="itunes", source_id="i1", title="Inception", original_title="Inception", year=2010),
-              Draft(source="itunes", source_id="i2", title="Interstellar RU", original_title="Interstellar", year=2014),
-              Draft(source="itunes", source_id="i3", title="Interstellar", original_title="Interstellar", year=2014)]
+    drafts = [Draft(source="kp", source_id="i1", title="Inception", original_title="Inception", year=2010),
+              Draft(source="kp", source_id="i2", title="Interstellar RU", original_title="Interstellar", year=2014),
+              Draft(source="kp", source_id="i3", title="Interstellar", original_title="Interstellar", year=2014)]
     async with SessionLocal() as db:
         added = await upsert_drafts(db, drafts, report)
     assert added == 1                       # Inception — дубль KP; i3 — дубль i2 внутри прогона

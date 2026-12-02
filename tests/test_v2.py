@@ -36,8 +36,3 @@ async def test_active_session_can_be_restored_and_closed(client):
     assert (await client.post(f"/api/sessions/{sid}/events", json={"events": [event]})).status_code == 409
     assert (await client.post(f"/api/sessions/{sid}/undo")).status_code == 409
 
-
-async def test_vk_provider_is_optional(client):
-    response = await client.get("/api/auth/providers")
-    assert response.status_code == 200
-    assert "vk" in response.json()

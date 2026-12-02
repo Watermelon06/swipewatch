@@ -1,5 +1,3 @@
-import asyncio
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from sqlalchemy import func, select
 
@@ -7,27 +5,25 @@ from ..config import get_settings
 from ..db import SessionLocal
 from ..deps import Db, require_admin
 from ..models import Movie
-from ..services.sync import SyncReport, run_sync
+from ..services.sync import SyncReport, run_sync_logged, sync_lock
 
 router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
-_lock = asyncio.Lock()
 _last: dict = {"running": False, "report": None}
 
 
-async def _job(budget: int, itunes: bool):
-    async with _lock:
-        _last["running"] = True
-        try:
-            _last["report"] = await run_sync(SessionLocal, get_settings().kp_api_key, budget, itunes)
-        finally:
-            _last["running"] = False
+async def _job(budget: int):
+    _last["running"] = True
+    try:
+        _last["report"] = await run_sync_logged(SessionLocal, get_settings().kp_api_key, budget, "вручную через /admin")
+    finally:
+        _last["running"] = False
 
 
 @router.post("/sync")
-async def sync(bg: BackgroundTasks, budget: int = Query(450, ge=10, le=2000), itunes: bool = True):
-    if _lock.locked():
+async def sync(bg: BackgroundTasks, budget: int = Query(450, ge=10, le=2000)):
+    if sync_lock.locked():
         raise HTTPException(409, "sync already running")
-    bg.add_task(_job, budget, itunes)
+    bg.add_task(_job, budget)
     return {"started": True}
 
 

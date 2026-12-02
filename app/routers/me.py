@@ -6,7 +6,7 @@ from sqlalchemy import delete, func, select
 
 from ..deps import CurrentUser, Db
 from ..models import (GameSession, Movie, SessionCard, SessionOptions, Swipe,
-                      UserIdentity, UserMovieCollection, UserMovieState, UserProfile, utcnow)
+                      UserMovieCollection, UserMovieState, UserProfile, utcnow)
 from ..schemas import CollectionUpdate, ProfileUpdate, collection_flags, movie_out
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -173,16 +173,13 @@ async def dashboard(db: Db, user: CurrentUser):
     sessions_count = (await db.execute(select(func.count()).select_from(GameSession).where(
         GameSession.user_id == user.id
     ))).scalar_one()
-    identities_count = (await db.execute(select(func.count()).select_from(UserIdentity).where(
-        UserIdentity.user_id == user.id
-    ))).scalar_one()
     return {
         "profile": {"display_name": profile.display_name, "avatar_url": profile.avatar_url,
                     "preferences": profile.preferences or {}},
         "counts": counts, "recent": recent,
         "active_session": ({"session_id": str(active.id), "started_at": _iso(active.started_at),
                             "limit": active.limit} if active else None),
-        "sessions_count": sessions_count, "has_vk": identities_count > 0,
+        "sessions_count": sessions_count, 
     }
 
 

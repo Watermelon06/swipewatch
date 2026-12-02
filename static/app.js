@@ -40,7 +40,6 @@ const ICONS = {
   layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
   info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
   download:'<path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/>',
-  vk:'<path d="M4 8c.5 5 3.3 9 7.7 9h.8v-3.4c1.8.2 3.2 1.5 3.8 3.4H20c-.7-2.6-2.1-4.2-4-5 1.8-1 3-2.7 3.5-5H16c-.5 1.7-1.8 3.4-3.5 3.6V7H9.7v7.3C8 13.8 6.6 11.2 6.3 8z"/>',
   settings:'<circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.1 1.9-1.8 1.8-2-1.1-.1.1-2.2.9-.5 2.2h-2.6l-.5-2.2-2.2-.9-.1-.1-2 1.1-1.8-1.8 1.1-2-.1-.1-.9-2.2L2 12.3V9.7l2.2-.5.9-2.2.1-.1-1.1-2L5.9 3l2 1.1.1-.1 2.2-.9.5-2.2h2.6l.5 2.2 2.2.9.1.1 2-1.1 1.8 1.8-1.1 2 .1.1.9 2.2 2.2.5v2.6l-2.2.5z"/>',
   external:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v6a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h6"/>',
   film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4m-4 6h4m10-6h4m-4 6h4"/>',
@@ -51,7 +50,7 @@ const ICONS = {
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>'
 };
 const state = {
-  token: '', page: 'home', meta: null, dashboard: null, profile: null, providers: {vk:false},
+  token: '', page: 'home', meta: null, dashboard: null, profile: null, 
   selectedGenres: new Set(), sessionLimit: 15, filterDefaults: {content_type:'all',max_duration:'',min_duration:'',year_from:'',year_to:'',min_rating:'',max_age:''},
   session: null, collectionView: 'watchlist', collectionSearch: '', collectionGenre: '',
   collectionItems: [], historyItems: [], movieCache: new Map(), detailMovie: null, toastTimer: null,
@@ -241,25 +240,7 @@ async function bootstrap() {
   $('#view').innerHTML='<div class="boot-state"><span class="loader"></span><p>Настраиваем ваш кинозал…</p></div>';
   try {
     await ensureAuth();
-    const query=new URLSearchParams(location.search);
-    const vkCode=query.get('vk_code');
-    const vkError=query.get('vk_error');
-    if(vkCode){
-      history.replaceState({},'',location.pathname);
-      try{
-        const exchanged=await api(`/auth/exchange?code=${encodeURIComponent(vkCode)}`,{method:'POST'});
-        state.token=exchanged.token; tokenStore.set(state.token);
-        showToast('VK ID подключён. Коллекция сохранена.');
-      }catch(exchangeError){
-        showToast('Не удалось завершить вход через VK ID. Гостевой профиль сохранён.');
-        console.warn('VK exchange',exchangeError);
-      }
-    } else if(vkError){
-      history.replaceState({},'',location.pathname);
-      showToast('Не удалось завершить вход через VK ID. Попробуйте ещё раз.');
-    }
-    const [meta,providers]=await Promise.all([api('/meta'),api('/auth/providers')]);
-    state.meta=meta; state.providers=providers;
+    state.meta=await api('/meta');
     try { state.dashboard=await api('/me/dashboard'); state.profile=state.dashboard.profile; } catch(e){ console.warn(e); showToast('Не удалось загрузить статистику и коллекцию. Обновите страницу.',4500); }
     refreshIdentity();
     if('serviceWorker' in navigator){ navigator.serviceWorker.register('/sw.js').catch(()=>{}); }
@@ -273,7 +254,7 @@ async function bootstrap() {
 function refreshIdentity() {
   const profile=state.profile||{display_name:'Киноман'};
   const name=profile.display_name||'Киноман', initial=getInitial(name);
-  $('#sideName').textContent=name; $('#sideStatus').textContent=state.dashboard?.has_vk?'VK ID подключён':'Гостевой профиль';
+  $('#sideName').textContent=name; $('#sideStatus').textContent='Гостевой профиль';
   $('#sideAvatar').innerHTML=profile.avatar_url?`<img src="${esc(safeUrl(profile.avatar_url))}" alt="">`:initial;
   $('#topAvatar').innerHTML=profile.avatar_url?`<img src="${esc(safeUrl(profile.avatar_url))}" alt="">`:initial;
   $('#navWatchCount').textContent=String(state.dashboard?.counts?.watchlist ?? 0);
@@ -664,11 +645,10 @@ const REACTIONS={right:['right','♥ Хочу посмотреть'],left:['left
 function reactionBadge(item){const r=REACTIONS[item.action];if(!r)return '<span class="reaction-badge">Без реакции</span>';const stars=item.action==='up'&&item.rating?` · ★ ${item.rating}/5`:'';return `<span class="reaction-badge ${r[0]}">${r[1]}${stars}</span>`;}
 function renderSessionDetail(){const d=state.sessionDetail;if(!d)return;const cards=d.cards||[];const count=cards.length;$('#view').innerHTML=`<div class="heading-row"><div><button class="text-link" data-action="back-history">← К истории</button><div class="eyebrow" style="margin-top:13px">АРХИВ ПОДБОРКИ</div><h1 class="page-title">${d.surprise?'Удиви меня':'Подборка по настроению'}</h1><p class="page-subtitle">${fmtDate(d.started_at)} · ${count} карточек · статус: ${d.status==='finished'?'завершена':d.status==='active'?'в процессе':'прервана'}</p></div><button class="btn btn-primary" data-action="repeat-session">Повторить подбор ${svg('refresh')}</button></div>${resultSectionsHTML(state.sessionResult,{withSaved:false})}<section class="section-block"><div class="section-heading"><div><h2>Все карточки подборки</h2><p>Ваши реакции на каждый фильм.</p></div></div><div class="movie-grid">${cards.map(item=>`<div class="session-card-wrap">${renderMovieCard(item.movie)}${reactionBadge(item)}</div>`).join('')}</div></section>`;}
 
-async function renderProfile(){state.page='profile';setNav('profile');$('#view').innerHTML='<div class="loading-inline"><span class="loader"></span>Загружаем профиль…</div>';try{const [profile,dashboard,providers]=await Promise.all([api('/me/profile'),api('/me/dashboard'),api('/auth/providers')]);state.profile=profile;state.dashboard=dashboard;state.providers=providers;refreshIdentity();}catch(error){console.warn(error);}const p=state.profile||{display_name:'Киноман'};const connected=!!state.dashboard?.has_vk;
-  $('#view').innerHTML=`<div class="heading-row"><div><div class="eyebrow">ВАШ АККАУНТ</div><h1 class="page-title">Профиль</h1><p class="page-subtitle">Настройки аккаунта и ваша история предпочтений.</p></div></div><div class="profile-layout"><section class="profile-card"><div class="profile-avatar-large">${p.avatar_url?`<img src="${esc(safeUrl(p.avatar_url))}" alt="">`:esc(getInitial(p.display_name))}</div><div><h2>${esc(p.display_name||'Киноман')}</h2><p>${connected?'Аккаунт связан с VK ID':'Гостевой аккаунт'}</p><span class="profile-chip">${connected?'СИНХРОНИЗАЦИЯ ВКЛЮЧЕНА':'ДАННЫЕ СОХРАНЯЮТСЯ В ЭТОМ БРАУЗЕРЕ'}</span></div></section><section class="panel"><div class="profile-form"><div><div class="eyebrow">ЛИЧНЫЕ ДАННЫЕ</div><h2 class="panel-title" style="margin-top:7px">Как к вам обращаться?</h2><p class="panel-subtitle">Имя отображается только в вашем профиле.</p></div><div class="field"><label for="profileName">Имя</label><input id="profileName" class="input-field" maxlength="80" value="${esc(p.display_name||'Киноман')}"></div><div><button class="btn btn-primary" data-action="save-profile">Сохранить изменения</button></div></div><div class="spacer"></div>${(connected||state.providers.vk)?`<div class="setting-row"><div><strong>${connected?'VK ID подключён':'Сохранить данные — войти через VK'}</strong><small>${connected?'Коллекция и история привязаны к вашему VK ID.':'После подключения можно открывать коллекцию с разных устройств.'}</small></div>${connected?'<span class="profile-chip" style="margin:0;background:#e8f0e9;color:#40745c">Подключён</span>':`<button class="btn btn-dark btn-small" data-action="vk-login">${svg('vk')} Войти через VK</button>`}</div>`:''}<div class="setting-row"><div><strong>Как это работает?</strong><small>Короткая памятка: жесты, коллекция, история.</small></div><button class="btn btn-quiet btn-small" data-action="help">Открыть</button></div><div class="setting-row"><div><strong>Экспорт коллекции</strong><small>Скачать список фильмов и историю подборок в JSON.</small></div><button class="btn btn-quiet btn-small" data-action="export-data">${svg('download')} Скачать</button></div><div class="setting-row"><div><strong>${connected?'Выйти из VK ID':'Сбросить гостевой профиль'}</strong><small>${connected?'Данные сохранятся в вашем аккаунте.':'Коллекция и история будут удалены с этого устройства. Привяжите VK ID, чтобы сохранить.'}</small></div><button class="btn ${connected?'btn-quiet':'btn-danger'} btn-small" data-action="logout">${connected?'Выйти':'Сбросить'}</button></div></section></div><section class="section-block"><div class="section-heading"><div><h2>Данные и приватность</h2><p>Вы контролируете свою коллекцию и историю.</p></div></div><div class="panel"><div class="setting-row"><div><strong>Очистить историю реакций</strong><small>Удалит историю лайков, пропусков и просмотренного, а также коллекцию.</small></div><button class="btn btn-danger btn-small" data-action="reset-history">Очистить данные</button></div><div class="inline-note">Swipe&Watch не публикует ваши списки автоматически. Для совместного использования в будущей версии будет отдельная настройка приватности.</div></div></section>`;
+async function renderProfile(){state.page='profile';setNav('profile');$('#view').innerHTML='<div class="loading-inline"><span class="loader"></span>Загружаем профиль…</div>';try{const [profile,dashboard]=await Promise.all([api('/me/profile'),api('/me/dashboard')]);state.profile=profile;state.dashboard=dashboard;refreshIdentity();}catch(error){console.warn(error);}const p=state.profile||{display_name:'Киноман'};
+  $('#view').innerHTML=`<div class="heading-row"><div><div class="eyebrow">ВАШ АККАУНТ</div><h1 class="page-title">Профиль</h1><p class="page-subtitle">Настройки аккаунта и ваша история предпочтений.</p></div></div><div class="profile-layout"><section class="profile-card"><div class="profile-avatar-large">${p.avatar_url?`<img src="${esc(safeUrl(p.avatar_url))}" alt="">`:esc(getInitial(p.display_name))}</div><div><h2>${esc(p.display_name||'Киноман')}</h2><p>Гостевой аккаунт</p><span class="profile-chip">ДАННЫЕ СОХРАНЯЮТСЯ В ЭТОМ БРАУЗЕРЕ</span></div></section><section class="panel"><div class="profile-form"><div><div class="eyebrow">ЛИЧНЫЕ ДАННЫЕ</div><h2 class="panel-title" style="margin-top:7px">Как к вам обращаться?</h2><p class="panel-subtitle">Имя отображается только в вашем профиле.</p></div><div class="field"><label for="profileName">Имя</label><input id="profileName" class="input-field" maxlength="80" value="${esc(p.display_name||'Киноман')}"></div><div><button class="btn btn-primary" data-action="save-profile">Сохранить изменения</button></div></div><div class="spacer"></div><div class="setting-row"><div><strong>Как это работает?</strong><small>Короткая памятка: жесты, коллекция, история.</small></div><button class="btn btn-quiet btn-small" data-action="help">Открыть</button></div><div class="setting-row"><div><strong>Экспорт коллекции</strong><small>Скачать список фильмов и историю подборок в JSON.</small></div><button class="btn btn-quiet btn-small" data-action="export-data">${svg('download')} Скачать</button></div><div class="setting-row"><div><strong>Сбросить гостевой профиль</strong><small>Коллекция и история будут удалены с этого устройства.</small></div><button class="btn btn-danger btn-small" data-action="logout">Сбросить</button></div></section></div><section class="section-block"><div class="section-heading"><div><h2>Данные и приватность</h2><p>Вы контролируете свою коллекцию и историю.</p></div></div><div class="panel"><div class="setting-row"><div><strong>Очистить историю реакций</strong><small>Удалит историю лайков, пропусков и просмотренного, а также коллекцию.</small></div><button class="btn btn-danger btn-small" data-action="reset-history">Очистить данные</button></div><div class="inline-note">Swipe&Watch не публикует ваши списки автоматически. Для совместного использования в будущей версии будет отдельная настройка приватности.</div></div></section>`;
 }
 async function saveProfile(){const display_name=$('#profileName')?.value.trim();if(!display_name){showToast('Введите имя');return;}try{state.profile=await api('/me/profile',{method:'PATCH',body:{display_name}});state.dashboard=await api('/me/dashboard');refreshIdentity();showToast('Профиль сохранён');renderProfile();}catch(error){showToast(error.message);}}
-async function startVkLogin(){try{const result=await api('/auth/vk/start');if(result.authorization_url)location.href=result.authorization_url;else showToast('VK ID не настроен');}catch(error){showToast(error.message);}}
 async function fetchAllPages(path,pageSize,pick){
   const out=[];const sep=path.includes('?')?'&':'?';
   for(let offset=0,guard=0;guard<200;offset+=pageSize,guard++){
@@ -683,8 +663,7 @@ async function resetHistory(){
   try{await api('/me/history',{method:'DELETE'});state.collectionMap.clear();state.dashboard=await api('/me/dashboard');refreshIdentity();showToast('Данные очищены');navigate('home');}catch(error){showToast(error.message);}
 }
 async function logout(){
-  const guest=!state.dashboard?.has_vk;
-  if(!(await confirmDialog({title:guest?'Сбросить гостевой профиль?':'Выйти из VK ID?',text:guest?'Коллекция и история будут удалены с этого устройства. Привяжите VK ID, чтобы сохранить.':'Данные сохранятся в вашем аккаунте.',okLabel:guest?'Сбросить':'Выйти',danger:guest})))return;
+  if(!(await confirmDialog({title:'Сбросить гостевой профиль?',text:'Коллекция и история будут удалены с этого устройства.',okLabel:'Сбросить',danger:true})))return;
   tokenStore.clear();state.token='';state.session=null;state.dashboard=null;state.profile=null;state.collectionMap.clear();state.collectionItems=[];state.historyItems=[];state.selectedGenres=new Set();
   await bootstrap();
 }
@@ -757,7 +736,6 @@ async function handleAction(button){const action=button.dataset.action;const id=
   else if(action==='choose-rating'){ $$('#ratingStars button').forEach(b=>b.classList.toggle('active',Number(b.dataset.id)<=Number(id)));$('#submitRating').disabled=false;$('#submitRating').dataset.rating=id; }
   else if(action==='submit-rating'){const n=Number($('#submitRating')?.dataset.rating||0);const m=state.pendingRatingMovie;if(n&&m&&await rateWatched(m.id,n))closeModal();}
   else if(action==='save-profile')await saveProfile();
-  else if(action==='vk-login')await startVkLogin();
   else if(action==='export-data')await exportData();
   else if(action==='reset-history')await resetHistory();
   else if(action==='session-detail')await openSessionDetail(id);
@@ -814,12 +792,12 @@ const OB_STEPS=[
   {i:'sparkles',t:'Подберём фильм на вечер',p:'Выберите настроение, жанры и время — Swipe&Watch предложит подходящие фильмы.'},
   {i:'bookmark',t:'Листайте карточки',p:'← Не моё · → Хочу посмотреть · ↑ Уже смотрел. Кнопка «i» или пробел — подробнее. Те же действия есть кнопками под карточкой.'},
   {i:'history',t:'Коллекция и история',p:'«Коллекция» — фильмы, которые вы хотите посмотреть или уже смотрели. «История» — ваши прошлые подборки.'},
-  {i:'user',t:'Где хранятся данные',p:'Гость хранится только на этом устройстве: при очистке браузера данные пропадут. Войдите через VK ID — и коллекция сохранится.'}
+  {i:'user',t:'Где хранятся данные',p:'Гость хранится только на этом устройстве: при очистке браузера данные пропадут. Для переноса на другое устройство используйте экспорт коллекции в профиле.'}
 ];
 function openOnboarding(){
   lsSet('sw_onboarded','1');closeModal();let n=0;const host=$('#modalRoot');
   const draw=()=>{const st=OB_STEPS[n],last=n===OB_STEPS.length-1;
-    host.innerHTML=`<div class="modal-backdrop" data-action="close-modal"><section class="modal ob" role="dialog" aria-modal="true" aria-label="Как это работает"><div class="ob-ico">${svg(st.i)}</div><h2>${esc(st.t)}</h2><p>${esc(st.p)}</p><div class="ob-dots">${OB_STEPS.map((_,k)=>`<i class="${k===n?'on':''}"></i>`).join('')}</div>${last&&state.providers?.vk?'<button class="btn btn-dark" data-action="vk-login" style="width:100%;margin-bottom:8px">'+svg('vk')+' Сохранить данные — войти через VK</button>':''}<div class="ob-actions"><button class="btn btn-quiet" data-ob="${n?'back':'skip'}">${n?'Назад':'Пропустить'}</button><button class="btn btn-primary" data-ob="${last?'done':'next'}">${last?'Начать':'Далее'}</button></div></section></div>`;
+    host.innerHTML=`<div class="modal-backdrop" data-action="close-modal"><section class="modal ob" role="dialog" aria-modal="true" aria-label="Как это работает"><div class="ob-ico">${svg(st.i)}</div><h2>${esc(st.t)}</h2><p>${esc(st.p)}</p><div class="ob-dots">${OB_STEPS.map((_,k)=>`<i class="${k===n?'on':''}"></i>`).join('')}</div><div class="ob-actions"><button class="btn btn-quiet" data-ob="${n?'back':'skip'}">${n?'Назад':'Пропустить'}</button><button class="btn btn-primary" data-ob="${last?'done':'next'}">${last?'Начать':'Далее'}</button></div></section></div>`;
     host.querySelectorAll('[data-ob]').forEach(b=>b.addEventListener('click',()=>{const a=b.dataset.ob;if(a==='next'){n++;draw();}else if(a==='back'){n--;draw();}else closeModal();}));};
   draw();
 }

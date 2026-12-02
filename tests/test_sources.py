@@ -1,4 +1,4 @@
-from app.services.sources import make_hook, parse_itunes_item, parse_kp_detail, parse_kp_list_item
+from app.services.sources import make_hook, parse_kp_detail, parse_kp_list_item
 
 
 def test_parse_kp_list_item():
@@ -21,17 +21,6 @@ def test_parse_kp_detail():
                          "ratingAgeLimits": "age16", "ratingKinopoiskVoteCount": 1000,
                          "webUrl": "https://www.kinopoisk.ru/film/435/"})
     assert r["age"] == "16+" and r["duration_min"] == 189 and r["short_hook"] == "Первое предложение."
-
-
-def test_parse_itunes_item():
-    d = parse_itunes_item({"kind": "feature-movie", "trackId": 7, "trackName": "Начало",
-                           "releaseDate": "2010-07-16T07:00:00Z", "primaryGenreName": "Боевик и приключения",
-                           "longDescription": "Профессиональный вор крадёт секреты из подсознания во время сна. " * 2,
-                           "artworkUrl100": "https://a/100x100bb.jpg", "trackTimeMillis": 8880000,
-                           "trackViewUrl": "https://tv.apple.com/x"})
-    assert d.year == 2010 and d.genres == ["Экшен", "Приключения"] and d.duration_min == 148
-    assert d.poster_url.endswith("600x900bb.jpg")
-    assert parse_itunes_item({"kind": "song"}) is None
 
 
 def test_make_hook_truncates():

@@ -1,4 +1,4 @@
-"""Источники каталога: Кинопоиск (kinopoiskapiunofficial.tech) и Apple iTunes Search API.
+"""Источник каталога: Кинопоиск (kinopoiskapiunofficial.tech).
 Парсеры вынесены в чистые функции — они покрыты тестами на фикстурах."""
 import asyncio
 import re
@@ -139,44 +139,3 @@ class KinopoiskClient:
     async def genre_ids(self) -> dict[str, int]:
         data = await self.get("/v2.2/films/filters")
         return {g["genre"].lower(): g["id"] for g in data.get("genres", []) if g.get("genre")}
-
-
-# ---------------------------------------------------------------- iTunes / Apple TV
-
-ITUNES_TERMS = [
-    "триллер", "детектив", "драма", "фантастика", "приключения", "криминал", "боевик",
-    "комедия", "мистика", "ужасы", "оскар", "культовое кино", "лучшие фильмы",
-    "thriller", "sci-fi", "crime", "mystery", "horror",
-]
-
-
-def parse_itunes_item(it: dict) -> Draft | None:
-    if it.get("kind") != "feature-movie":
-        return None
-    title = it.get("trackName")
-    desc = (it.get("longDescription") or it.get("shortDescription") or "").strip()
-    art = it.get("artworkUrl100")
-    release = (it.get("releaseDate") or "")[:4]
-    genres = normalize_genres([it.get("primaryGenreName", "")])
-    if not (title and art and genres and len(desc) >= 60):
-        return None
-    millis = it.get("trackTimeMillis")
-    return Draft(
-        source="itunes", source_id=str(it["trackId"]), title=title, type="Фильм",
-        year=int(release) if release.isdigit() else None,
-        duration_min=round(millis / 60000) if millis else None,
-        age=it.get("contentAdvisoryRating"), genres=genres, synopsis=desc,
-        short_hook=make_hook(it.get("shortDescription") or desc),
-        poster_url=re.sub(r"\d+x\d+bb", "600x900bb", art),
-        external_url=it.get("trackViewUrl"),
-    )
-
-
-async def fetch_itunes(http: httpx.AsyncClient, term: str, limit: int = 50) -> list[Draft]:
-    resp = await http.get("https://itunes.apple.com/search", params={
-        "term": term, "media": "movie", "entity": "movie", "country": "RU", "lang": "ru_ru", "limit": limit})
-    resp.raise_for_status()
-    # Apple отдаёт text/javascript -> парсим вручную
-    import json
-    results = json.loads(resp.text).get("results", [])
-    return [d for d in (parse_itunes_item(r) for r in results) if d]

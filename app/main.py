@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -10,6 +11,7 @@ from .db import engine, SessionLocal
 from .models import Base
 from .migrations import backfill_collection, run_migrations
 from .routers import admin, auth, me, meta, sessions
+from .services.scheduler import scheduler_loop
 
 logging.basicConfig(level=logging.INFO)
 
@@ -21,7 +23,16 @@ async def lifespan(app: FastAPI):
             await conn.run_sync(Base.metadata.create_all)
         await backfill_collection(SessionLocal)
     await run_migrations(engine)
+    settings = get_settings()
+    task = None
+    if settings.sync_enabled and settings.kp_api_key:
+        task = asyncio.create_task(scheduler_loop(SessionLocal, settings))
+    else:
+        logging.getLogger("sync").warning(
+            "Ежедневная синхронизация выключена (нужны KP_API_KEY и SYNC_ENABLED=true)")
     yield
+    if task:
+        task.cancel()
     await engine.dispose()
 
 

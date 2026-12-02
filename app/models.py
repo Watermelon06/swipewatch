@@ -147,16 +147,15 @@ class SessionOptions(Base):
     filters: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
-class VkOAuthAttempt(Base):
-    __tablename__ = "vk_oauth_attempts"
-    state: Mapped[str] = mapped_column(String(128), primary_key=True)
-    code_verifier: Mapped[str] = mapped_column(String(128))
-    anon_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
 class AuthExchangeCode(Base):
     __tablename__ = "auth_exchange_codes"
     code: Mapped[str] = mapped_column(String(128), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class SyncState(Base):
+    """Служебное хранилище синхронизации: курсоры страниц, дата последнего запуска."""
+    __tablename__ = "sync_state"
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    value: Mapped[int] = mapped_column(Integer, default=0)
