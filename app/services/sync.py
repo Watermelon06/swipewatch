@@ -9,9 +9,10 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from ..db import engine
 from ..models import Movie, SyncState, utcnow
 from .catalog import invalidate_catalog
 from .genres import dedupe_key
@@ -80,6 +81,20 @@ async def save_state(sf: async_sessionmaker, values: dict[str, int]) -> None:
 
 
 # ------------------------------------------------------------ запись в БД
+
+async def fix_movie_id_sequence(sf: async_sessionmaker) -> None:
+    """Postgres: если фильмы когда-то заливали с готовыми id, счётчик movies.id отстаёт от MAX(id)
+    и любая вставка падает с «duplicate key movies_pkey». Выравниваем счётчик перед записью."""
+    if engine.dialect.name != "postgresql":
+        return
+    try:
+        async with sf() as db:
+            await db.execute(text(
+                "SELECT setval(pg_get_serial_sequence('movies', 'id'), "
+                "COALESCE((SELECT MAX(id) FROM movies), 0) + 1, false)"))
+            await db.commit()
+    except Exception:  # noqa: BLE001
+        log.exception("не удалось выровнять счётчик movies.id")
 
 async def upsert_drafts(db: AsyncSession, drafts: list[Draft], report: SyncReport) -> int:
     rows = (await db.execute(select(Movie.id, Movie.source, Movie.source_id, Movie.dedupe_key,
@@ -210,6 +225,7 @@ async def run_sync(sf: async_sessionmaker, kp_api_key: str, budget: int = 450) -
         return report
     kp = KinopoiskClient(kp_api_key)
     try:
+        await fix_movie_id_sequence(sf)
         state = await load_state(sf)
         # если очередь на описания уже длинная — тратим почти всё на неё, иначе делим бюджет ~ 40/60
         backlog = await count_backlog(sf)

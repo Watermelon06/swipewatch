@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     # Ежедневная синхронизация каталога
     sync_enabled: bool = True
-    sync_time: str = "16:30"             # время запуска HH:MM
+    sync_time: str = "16:45"             # время запуска HH:MM
     sync_timezone: str = "Europe/Moscow" # часовой пояс для sync_time
     sync_budget: int = 450               # запросов к Кинопоиску за один запуск
 

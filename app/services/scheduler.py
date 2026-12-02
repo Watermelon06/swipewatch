@@ -10,7 +10,7 @@ from ..config import Settings
 from .sync import load_state, run_sync_logged, save_state
 
 log = logging.getLogger("sync")
-LAST_RUN_KEY = "last_run_date"
+LAST_RUN_KEY = "last_run_date_v2"
 
 
 def parse_hhmm(value: str) -> tuple[int, int]:
